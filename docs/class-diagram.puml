@@ -1,0 +1,99 @@
+@startuml
+
+title SDMS - Diagramme de classes
+
+skinparam classAttributeIconSize 0
+hide methods
+
+class ClientExpediteur {
+    - id : Integer
+    - nom : String
+    - prenom : String
+    - email : String
+    - telephone : String
+    - adresse : String
+}
+
+class Destinataire {
+    - id : Integer
+    - nom : String
+    - prenom : String
+    - email : String
+    - telephone : String
+    - adresse : String
+}
+
+class Livreur {
+    - id : Integer
+    - nom : String
+    - prenom : String
+    - telephone : String
+    - vehicule : String
+    - id_zone : Integer
+}
+
+class Zone {
+    - id : Integer
+    - nom : String
+    - code_postal : String
+}
+
+class Colis {
+    - id : Integer
+    - description : String
+    - poids : Decimal
+    - statut : StatutColis
+    - priorite : PrioriteColis
+    - ville_destination : String
+    - id_livreur : Integer
+    - id_client_expediteur : Integer
+    - id_destinataire : Integer
+    - id_zone : Integer
+    - date_creation : DateTime
+}
+
+class HistoriqueLivraison {
+    - id : Integer
+    - id_colis : Integer
+    - statut : StatutColis
+    - date_changement : DateTime
+    - commentaire : String
+}
+
+enum StatutColis {
+    CREE
+    COLLECTE
+    EN_STOCK
+    EN_TRANSIT
+    LIVRE
+}
+
+enum PrioriteColis {
+    BASSE
+    NORMALE
+    HAUTE
+}
+
+ClientExpediteur "1" -- "0..*" Colis : expédie
+Destinataire "1" -- "0..*" Colis : reçoit
+Livreur "0..1" -- "0..*" Colis : livre
+Zone "1" -- "0..*" Livreur : couvre
+Zone "1" -- "0..*" Colis : destination
+Colis "1" -- "1..*" HistoriqueLivraison : possède
+
+Colis ..> StatutColis
+Colis ..> PrioriteColis
+HistoriqueLivraison ..> StatutColis
+
+note right of Colis
+    Un colis peut être créé
+    sans livreur assigné.
+end note
+
+note bottom of HistoriqueLivraison
+    Une entrée est créée automatiquement
+    à chaque création de colis
+    et changement de statut.
+end note
+
+@enduml
