@@ -1,5 +1,6 @@
 from fastapi import FastAPI, HTTPException
 from . import mock_data
+from .schemas import StatutColis, PrioriteColis, ColisResponse
 
 app = FastAPI(
     title="Smart Delivery Management System",
@@ -18,8 +19,8 @@ def check_health():
     return {"status": "Healthy"}
 
 
-@app.get("/colis")
-def get_colis(statut: str | None = None, priorite: str | None = None):
+@app.get("/colis", response_model=list[ColisResponse])
+def get_colis(statut: StatutColis | None = None, priorite: PrioriteColis | None = None, ville_destination: str | None = None):
     output = mock_data.colis
 
     if statut is not None:
@@ -28,10 +29,13 @@ def get_colis(statut: str | None = None, priorite: str | None = None):
     if priorite is not None:
         output = [colis for colis in output if colis["priorite"] == priorite]
 
+    if ville_destination is not None:
+        output = [colis for colis in output if colis["ville_destination"] == ville_destination]
+
     return output
 
 
-@app.get("/colis/{colis_id}")
+@app.get("/colis/{colis_id}", response_model=ColisResponse)
 def get_colis_by_id(colis_id: int):
     for colis in mock_data.colis:
         if colis["id"] == colis_id:
