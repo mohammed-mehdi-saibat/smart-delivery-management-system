@@ -8,3 +8,15 @@ class NotFoundError(BusinessError):
 
 class ConflictError(BusinessError):
     """The operation conflicts with existing data."""
+
+
+class InvalidUpstreamResponse(BusinessError):
+    pass
+
+
+class ServiceUnavailable(BusinessError):
+    pass
+
+
+class UpstreamTimeout(BusinessError):
+    pass
