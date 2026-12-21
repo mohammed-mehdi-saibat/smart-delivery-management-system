@@ -1,11 +1,9 @@
-from math import isfinite
-
-from fastapi import FastAPI, HTTPException, Request
-from fastapi.encoders import jsonable_encoder
-from fastapi.exceptions import RequestValidationError
-from fastapi.responses import JSONResponse
+from fastapi import FastAPI
 
 from . import mock_data
+from .core.exception_handlers import register_exception_handlers
+from .core.exceptions import NotFoundError
+from .core.logging import configure_logging
 from .schemas import (
     StatutColis,
     PrioriteColis,
@@ -15,6 +13,7 @@ from .schemas import (
     ColisPatch,
 )
 
+configure_logging()
 COLIS_NOT_FOUND = "Colis introuvable."
 
 app = FastAPI(
@@ -24,16 +23,7 @@ app = FastAPI(
 )
 
 
-@app.exception_handler(RequestValidationError)
-async def validation_error(
-    request: Request, exc: RequestValidationError
-) -> JSONResponse:
-    # A rejected non-finite input cannot be echoed as a JSON number.
-    errors = jsonable_encoder(
-        exc.errors(),
-        custom_encoder={float: lambda value: value if isfinite(value) else str(value)},
-    )
-    return JSONResponse(status_code=422, content={"detail": errors})
+register_exception_handlers(app)
 
 
 @app.get("/")
@@ -73,7 +63,7 @@ def get_colis_by_id(colis_id: int):
     for colis in mock_data.colis:
         if colis["id"] == colis_id:
             return colis
-    raise HTTPException(status_code=404, detail=COLIS_NOT_FOUND)
+    raise NotFoundError(COLIS_NOT_FOUND)
 
 
 @app.post("/colis", response_model=ColisResponse, status_code=201)
@@ -99,7 +89,7 @@ def put_colis(colis_id: int, colis: ColisPut) -> dict:
 
             return updated_colis
 
-    raise HTTPException(status_code=404, detail=COLIS_NOT_FOUND)
+    raise NotFoundError(COLIS_NOT_FOUND)
 
 
 @app.patch("/colis/{colis_id}", response_model=ColisResponse, status_code=200)
@@ -113,4 +103,4 @@ def patch_colis(colis_id: int, colis: ColisPatch) -> dict:
 
             return updated_colis
 
-    raise HTTPException(status_code=404, detail=COLIS_NOT_FOUND)
+    raise NotFoundError(COLIS_NOT_FOUND)

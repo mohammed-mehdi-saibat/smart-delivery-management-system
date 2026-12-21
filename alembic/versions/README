@@ -1,0 +1,3 @@
+Alembic revisions belong here. Run python -m alembic current from the project
+root to check connectivity. Before autogeneration, import the mapped models
+in alembic/env.py so that Base.metadata includes their tables.
