@@ -5,7 +5,11 @@ from fastapi.encoders import jsonable_encoder
 from fastapi.exceptions import RequestValidationError
 from fastapi.responses import JSONResponse
 
-from .exceptions import NotFoundError
+from .exceptions import ConflictError, NotFoundError
+
+
+async def conflict(request: Request, exc: ConflictError) -> JSONResponse:
+    return JSONResponse(status_code=409, content={"detail": str(exc)})
 
 
 async def not_found(request: Request, exc: NotFoundError) -> JSONResponse:
@@ -24,5 +28,6 @@ async def validation_error(
 
 
 def register_exception_handlers(app: FastAPI) -> None:
+    app.add_exception_handler(ConflictError, conflict)
     app.add_exception_handler(NotFoundError, not_found)
     app.add_exception_handler(RequestValidationError, validation_error)

@@ -4,6 +4,11 @@ from . import mock_data
 from .core.exception_handlers import register_exception_handlers
 from .core.exceptions import NotFoundError
 from .core.logging import configure_logging
+from .db import models  # Register relationships across feature modules.
+from .features.clients_expediteurs.router import router as clients_router
+from .features.destinataires.router import router as destinataires_router
+from .features.livreurs.router import router as livreurs_router
+from .features.zones.router import router as zones_router
 from .schemas import (
     StatutColis,
     PrioriteColis,
@@ -24,6 +29,10 @@ app = FastAPI(
 
 
 register_exception_handlers(app)
+app.include_router(zones_router)
+app.include_router(clients_router)
+app.include_router(destinataires_router)
+app.include_router(livreurs_router)
 
 
 @app.get("/")

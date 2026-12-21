@@ -1,0 +1,42 @@
+# Consultation des listes
+
+Les routes GET ci-dessous renvoient la même structure. La liste temporaire
+`GET /colis` conserve son contrat actuel.
+
+```http
+GET /zones?page=1&page_size=2&sort_by=nom&order=asc
+```
+
+```json
+{
+  "items": [
+    {"id": 3, "nom": "Centre", "code_postal": "00123"},
+    {"id": 7, "nom": "Nord", "code_postal": "00456"}
+  ],
+  "page": 1,
+  "page_size": 2,
+  "total": 5
+}
+```
+
+- `items` contient uniquement la page demandée. Une page au-delà des résultats renvoie une liste vide.
+- `page` commence à 1. La taille `page_size` vaut 20 par défaut et accepte de 1 à 100 éléments.
+- `total` compte tous les résultats après filtrage, avant pagination.
+- Le tri par défaut suit `id` croissant. Les valeurs acceptées pour `order` sont `asc` et `desc`. En cas d’égalité, les identifiants sont triés par ordre croissant.
+
+| Route | Champs de tri (`sort_by`) | Recherche (`q`) | Filtre |
+| --- | --- | --- | --- |
+| `/zones` | id, nom, code_postal | — | — |
+| `/clients-expediteurs` | id, nom, prenom | nom, prenom, telephone, email | — |
+| `/destinataires` | id, nom, prenom | — | — |
+| `/livreurs` | id, nom, prenom, id_zone | nom, prenom, telephone, vehicule | id_zone |
+
+La recherche vérifie si au moins un des champs contient le texte demandé, sans
+tenir compte de la casse. Les caractères `%` et `_` sont traités littéralement.
+Sur `/livreurs`, la recherche et le filtre de zone se cumulent.
+
+```http
+GET /livreurs?id_zone=3&q=fourgon&sort_by=nom
+```
+
+Une valeur de tri ou de pagination invalide renvoie HTTP 422.

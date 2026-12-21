@@ -1,0 +1,28 @@
+from typing import Annotated
+
+from fastapi import APIRouter, Query
+
+from app.shared.pagination import Page
+from app.shared.schemas import Identifiant
+
+from .dependencies import ServiceDep
+from .schemas import LivreurCreate, LivreurQuery, LivreurResponse
+
+router = APIRouter(prefix="/livreurs", tags=["Livreur"])
+
+
+@router.post("", status_code=201)
+def create_livreur(data: LivreurCreate, service: ServiceDep) -> LivreurResponse:
+    return service.create(data)
+
+
+@router.get("")
+def list_livreurs(
+    params: Annotated[LivreurQuery, Query()], service: ServiceDep
+) -> Page[LivreurResponse]:
+    return service.list_page(params)
+
+
+@router.get("/{livreur_id}")
+def get_livreur(livreur_id: Identifiant, service: ServiceDep) -> LivreurResponse:
+    return service.get(livreur_id)

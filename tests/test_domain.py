@@ -2,7 +2,6 @@ import os
 from collections.abc import Iterator
 from datetime import timedelta
 from decimal import Decimal
-from uuid import uuid4
 
 import pytest
 from alembic import command
@@ -19,7 +18,6 @@ from app.db.models import (
     Livreur,
     Zone,
 )
-from app.db.session import build_engine, get_engine
 from app.features.colis.enums import PrioriteColis, StatutColis
 
 pytestmark = pytest.mark.skipif(
@@ -36,26 +34,6 @@ FIELDS = {
     "id_client_expediteur id_destinataire id_zone date_creation",
     "historique_livraison": "id id_colis statut date_changement commentaire",
 }
-
-
-@pytest.fixture(scope="module")
-def database() -> Iterator[Engine]:
-    admin = get_engine()
-    name = f"sdms_test_{uuid4().hex}"
-    engine = build_engine(admin.url.set(database=name))
-    with admin.connect().execution_options(isolation_level="AUTOCOMMIT") as conn:
-        conn.exec_driver_sql(f'CREATE DATABASE "{name}"')
-        try:
-            with engine.connect() as target:
-                assert target.scalar(text("SELECT current_database()")) == name
-                target.rollback()
-                config = Config("alembic.ini")
-                config.attributes["connection"] = target
-                command.upgrade(config, "head")
-            yield engine
-        finally:
-            engine.dispose()
-            conn.exec_driver_sql(f'DROP DATABASE "{name}"')
 
 
 def test_migration_cycle(database: Engine) -> None:

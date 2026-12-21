@@ -4,3 +4,7 @@ class BusinessError(Exception):
 
 class NotFoundError(BusinessError):
     """The requested record does not exist."""
+
+
+class ConflictError(BusinessError):
+    """The operation conflicts with existing data."""
