@@ -116,6 +116,52 @@ def test_zones_and_drivers(client: TestClient, api_database: Engine) -> None:
         assert client.delete(path).status_code == 405
 
 
+def test_contact_and_driver_search_fields(client: TestClient) -> None:
+    sender = create(client, SENDER, {**CONTACT, "adresse": "Rue des Oliviers %_"})
+    create(
+        client,
+        SENDER,
+        {
+            **CONTACT,
+            "nom": "Autre",
+            "prenom": "Test",
+            "telephone": "0900",
+            "email": "test@example.net",
+        },
+    )
+    zone = create(client, "/zones", {"nom": "Plateau Nord", "code_postal": "00430"})
+    other_zone = create(client, "/zones", ZONE)
+    driver = create(client, "/livreurs", {**DRIVER, "id_zone": zone["id"]})
+    create(
+        client,
+        "/livreurs",
+        {
+            "nom": "Test",
+            "prenom": "Test",
+            "telephone": "0999",
+            "vehicule": "Auto",
+            "id_zone": other_zone["id"],
+        },
+    )
+    for path, expected, terms in [
+        (
+            SENDER,
+            sender,
+            ["AMRA", "sArA", "06123", "@example.org", "OLIVIERS", "%", "_"],
+        ),
+        ("/livreurs", driver, ["ALAOUI", "oMaR", "06001", "FOUR", "pLaTEau", "00430"]),
+    ]:
+        for term in terms:
+            page = client.get(path, params={"q": term}).json()
+            assert page["items"] == [expected] and page["total"] == 1, term
+    assert (
+        client.get(
+            "/livreurs", params={"q": "Nord", "id_zone": other_zone["id"]}
+        ).json()["total"]
+        == 0
+    )
+
+
 def test_sender_search_and_pagination(client: TestClient) -> None:
     rows = [
         create(client, SENDER, {**CONTACT, "nom": name})

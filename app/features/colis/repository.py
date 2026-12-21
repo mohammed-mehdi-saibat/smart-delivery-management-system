@@ -1,12 +1,36 @@
 from dataclasses import dataclass
 
-from sqlalchemy import select
+from sqlalchemy import ColumnElement, or_, select
 from sqlalchemy.orm import Session
 
+from app.features.clients_expediteurs.model import ClientExpediteur
+from app.features.destinataires.model import Destinataire
 from app.shared.pagination import fetch_page
 
 from .model import Colis
 from .schemas import ColisLivreurQuery, ColisQuery
+
+
+def _keyword_filter(q: str) -> ColumnElement[bool]:
+    matches = [
+        Colis.description.icontains(q, autoescape=True),
+        Colis.ville_destination.icontains(q, autoescape=True),
+        Colis.client_expediteur.has(
+            or_(
+                ClientExpediteur.nom.icontains(q, autoescape=True),
+                ClientExpediteur.prenom.icontains(q, autoescape=True),
+            )
+        ),
+        Colis.destinataire.has(
+            or_(
+                Destinataire.nom.icontains(q, autoescape=True),
+                Destinataire.prenom.icontains(q, autoescape=True),
+            )
+        ),
+    ]
+    if len(q) <= 10 and q.isdecimal() and 0 < int(q) <= 2147483647:
+        matches.append(Colis.id == int(q))
+    return or_(*matches)
 
 
 @dataclass
@@ -28,6 +52,8 @@ class ColisRepository:
             query = query.where(Colis.id_livreur == livreur_id)
         if client_expediteur_id is not None:
             query = query.where(Colis.id_client_expediteur == client_expediteur_id)
+        if params.q:
+            query = query.where(_keyword_filter(params.q))
         for field in ("statut", "priorite", "ville_destination", "id_zone"):
             value = getattr(params, field, None)
             if value is not None:

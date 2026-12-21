@@ -340,6 +340,150 @@ def test_missing_parcel(client: TestClient, payload: dict, method: str) -> None:
     assert client.get("/colis").json()["total"] == 0
 
 
+def test_parcel_keyword_fields_and_literals(client: TestClient, payload: dict) -> None:
+    sender = client.post(
+        "/clients-expediteurs", json={**CONTACT, "nom": "Rami", "prenom": "Meryem"}
+    ).json()
+    recipient = client.post(
+        "/destinataires", json={**CONTACT, "nom": "Naciri", "prenom": "Omar"}
+    ).json()
+    row = create(
+        client,
+        {
+            **payload,
+            "description": "Dossier 50%_A/B",
+            "ville_destination": "Tanger",
+            "id_client_expediteur": sender["id"],
+            "id_destinataire": recipient["id"],
+        },
+    )
+    create(client, payload)
+    assert (
+        client.get("/colis", params={"q": "Rami", "ville_destination": "Safi"}).json()[
+            "total"
+        ]
+        == 0
+    )
+    assert (
+        client.get(
+            "/colis", params={"q": "Rami", "ville_destination": "Tanger"}
+        ).json()["total"]
+        == 1
+    )
+    for term in [
+        str(row["id"]),
+        "oSSi",
+        "ANGer",
+        "RAMI",
+        "mery",
+        "naci",
+        "OMAR",
+        "%",
+        "_",
+        "A/B",
+    ]:
+        result = client.get("/colis", params={"q": term})
+        assert result.json() == {
+            "items": [row],
+            "page": 1,
+            "page_size": 20,
+            "total": 1,
+        }, term
+    for term in ["' OR 1=1 --", "%x_", "9999999999999999999999999999", "absent"]:
+        assert client.get("/colis", params={"q": term}).json() == {
+            "items": [],
+            "page": 1,
+            "page_size": 20,
+            "total": 0,
+        }
+
+
+def test_search_scopes_order_and_pages(client: TestClient, payload: dict) -> None:
+    driver = driver_id(client, payload["id_zone"])
+    second_driver = driver_id(client, payload["id_zone"])
+    other_sender = client.post("/clients-expediteurs", json=CONTACT).json()["id"]
+    same = {**payload, "description": "Test", "priorite": "haute"}
+    first = assign(client, create(client, same), driver)
+    second = assign(client, create(client, same), driver)
+    normal = assign(client, create(client, payload), driver)
+    low = assign(client, create(client, {**payload, "priorite": "basse"}), driver)
+    outside = assign(
+        client,
+        create(client, {**same, "id_client_expediteur": other_sender}),
+        second_driver,
+    )
+    filters = {
+        "q": "tEsT",
+        "statut": "cree",
+        "priorite": "haute",
+        "ville_destination": "Safi",
+        "id_zone": payload["id_zone"],
+    }
+    assert client.get("/colis", params=filters).json()["items"] == [
+        first,
+        second,
+        outside,
+    ]
+    sender_url = f"/clients-expediteurs/{payload['id_client_expediteur']}/colis"
+    driver_url = f"/livreurs/{driver}/colis"
+    for url, params in [
+        (sender_url, filters),
+        (driver_url, {"q": "Test", "priorite": "haute", "id_zone": payload["id_zone"]}),
+    ]:
+        for page, items in [(1, [first]), (2, [second]), (3, [])]:
+            response = client.get(url, params={**params, "page": page, "page_size": 1})
+            assert response.json() == {
+                "items": items,
+                "page": page,
+                "page_size": 1,
+                "total": 2,
+            }
+        assert client.get(url, params={"q": outside["id"]}).json()["total"] == 0
+    assert client.get(driver_url, params={"q": "test"}).json()["items"] == [
+        first,
+        second,
+        normal,
+        low,
+    ]
+    for order, expected in [
+        ("asc", [low, normal, first, second]),
+        ("desc", [first, second, normal, low]),
+    ]:
+        response = client.get(
+            sender_url, params={"q": "test", "sort_by": "priorite", "order": order}
+        )
+        assert response.json()["items"] == expected
+
+
+def test_individual_filters_and_search_validation(
+    client: TestClient, payload: dict
+) -> None:
+    assert client.get("/colis?q=test").json()["total"] == 0
+    driver = driver_id(client, payload["id_zone"])
+    row = assign(client, create(client, {**payload, "priorite": "haute"}), driver)
+    response = client.patch(
+        f"/colis/{row['id']}/statut", json={"id_livreur": driver, "statut": "collecte"}
+    )
+    assert response.status_code == 200
+    zone = client.post("/zones", json={"nom": "Sud", "code_postal": "02"}).json()["id"]
+    create(client, {**payload, "id_zone": zone, "ville_destination": "Rabat"})
+    for field in ["statut", "priorite", "ville_destination", "id_zone"]:
+        params = {field: response.json()[field], "page_size": 100}
+        assert client.get("/colis", params=params).json()["items"] == [response.json()]
+    for invalid in [
+        {"q": "  "},
+        {"statut": "other"},
+        {"priorite": "other"},
+        {"id_zone": 0},
+        {"page": 0},
+        {"page_size": 0},
+        {"page_size": 101},
+        {"order": "sideways"},
+        {"sort_by": "id DESC"},
+    ]:
+        assert client.get("/colis", params={"q": "test", **invalid}).status_code == 422
+
+
 def test_combined_filters(client: TestClient, payload: dict) -> None:
     first = create(client, {**payload, "priorite": "haute"})
     second = create(client, {**payload, "priorite": "haute"})

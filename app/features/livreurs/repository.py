@@ -3,7 +3,9 @@ from dataclasses import dataclass
 from sqlalchemy import or_, select
 from sqlalchemy.orm import Session
 
+from app.features.zones.model import Zone
 from app.shared.pagination import fetch_page
+
 from .model import Livreur
 from .schemas import LivreurQuery
 
@@ -26,6 +28,12 @@ class LivreurRepository:
                     Livreur.prenom.icontains(params.q, autoescape=True),
                     Livreur.telephone.icontains(params.q, autoescape=True),
                     Livreur.vehicule.icontains(params.q, autoescape=True),
+                    Livreur.zone.has(
+                        or_(
+                            Zone.nom.icontains(params.q, autoescape=True),
+                            Zone.code_postal.icontains(params.q, autoescape=True),
+                        )
+                    ),
                 )
             )
         return fetch_page(

@@ -72,6 +72,7 @@ class SuiviColis(BaseModel):
 
 
 class ColisLivreurQuery(Pagination):
+    q: Texte | None = None
     priorite: PrioriteColis | None = None
     id_zone: Identifiant | None = None
     sort_by: Literal["priorite", "id", "date_creation"] = "priorite"
@@ -79,6 +80,7 @@ class ColisLivreurQuery(Pagination):
 
 
 class ColisQuery(Pagination):
+    q: Texte | None = None
     statut: StatutColis | None = None
     priorite: PrioriteColis | None = None
     ville_destination: VilleDestination | None = None

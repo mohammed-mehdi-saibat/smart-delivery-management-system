@@ -26,6 +26,7 @@ class ClientExpediteurRepository:
                     ClientExpediteur.prenom.icontains(params.q, autoescape=True),
                     ClientExpediteur.telephone.icontains(params.q, autoescape=True),
                     ClientExpediteur.email.icontains(params.q, autoescape=True),
+                    ClientExpediteur.adresse.icontains(params.q, autoescape=True),
                 )
             )
         return fetch_page(
