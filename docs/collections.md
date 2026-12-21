@@ -1,7 +1,7 @@
 # Consultation des listes
 
-Les routes GET ci-dessous renvoient la même structure. La liste temporaire
-`GET /colis` conserve son contrat actuel.
+Les routes GET ci-dessous renvoient la même structure. Voir aussi le
+[contrat des colis](colis.md).
 
 ```http
 GET /zones?page=1&page_size=2&sort_by=nom&order=asc
@@ -30,6 +30,12 @@ GET /zones?page=1&page_size=2&sort_by=nom&order=asc
 | `/clients-expediteurs` | id, nom, prenom | nom, prenom, telephone, email | — |
 | `/destinataires` | id, nom, prenom | — | — |
 | `/livreurs` | id, nom, prenom, id_zone | nom, prenom, telephone, vehicule | id_zone |
+| `/colis` | id, date_creation, poids, priorite, statut, ville_destination | — | statut, priorite, ville_destination, id_zone |
+| `/colis/{colis_id}/historique` | date_changement puis id, ordre croissant fixe | — | — |
+
+Pour les colis, les filtres se cumulent et la ville doit correspondre exactement.
+Le tri par priorité décroissante renvoie haute, normale puis basse. Pour
+l’historique, utiliser uniquement `page` et `page_size` (seul `order=asc` est admis).
 
 La recherche vérifie si au moins un des champs contient le texte demandé, sans
 tenir compte de la casse. Les caractères `%` et `_` sont traités littéralement.

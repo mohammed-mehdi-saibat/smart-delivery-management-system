@@ -1,19 +1,16 @@
 import logging
 import os
-from collections.abc import Iterator
 from decimal import Decimal
 
 import pytest
 from fastapi.testclient import TestClient
 from sqlalchemy import Engine, select
-from sqlalchemy.orm import Session, sessionmaker
+from sqlalchemy.orm import Session
 
 from app.core.exceptions import ConflictError
-from app.db import session as db
 from app.db.models import ClientExpediteur, Colis, Destinataire, Livreur, Zone
 from app.db.transaction import transaction
 from app.features.colis.enums import PrioriteColis, StatutColis
-from app.main import app
 
 pytestmark = pytest.mark.skipif(
     os.getenv("SDMS_TEST_POSTGRES") != "1",
@@ -36,16 +33,6 @@ DRIVER = {
 }
 SENDER = "/clients-expediteurs"
 RECIPIENT = "/destinataires"
-
-
-@pytest.fixture
-def client(
-    api_database: Engine, monkeypatch: pytest.MonkeyPatch
-) -> Iterator[TestClient]:
-    factory = sessionmaker(api_database)
-    monkeypatch.setattr(db, "get_session_factory", lambda: factory)
-    with TestClient(app) as client:
-        yield client
 
 
 def create(client: TestClient, path: str, payload: dict) -> dict:

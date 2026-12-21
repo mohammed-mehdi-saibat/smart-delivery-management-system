@@ -1,3 +1,4 @@
+from decimal import Decimal
 from math import isfinite
 
 from fastapi import FastAPI, Request
@@ -22,7 +23,10 @@ async def validation_error(
     # A rejected non-finite input cannot be echoed as a JSON number.
     errors = jsonable_encoder(
         exc.errors(),
-        custom_encoder={float: lambda value: value if isfinite(value) else str(value)},
+        custom_encoder={
+            Decimal: str,
+            float: lambda value: value if isfinite(value) else str(value),
+        },
     )
     return JSONResponse(status_code=422, content={"detail": errors})
 

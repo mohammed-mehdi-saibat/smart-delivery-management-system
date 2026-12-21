@@ -1,0 +1,324 @@
+import logging
+import os
+from datetime import datetime, timedelta
+from decimal import Decimal
+
+import pytest
+from fastapi.testclient import TestClient
+from sqlalchemy import Engine, select
+from sqlalchemy.orm import Session
+
+from app.db.models import (
+    ClientExpediteur,
+    Colis,
+    Destinataire,
+    HistoriqueLivraison,
+    Livreur,
+    Zone,
+)
+from app.features.colis.enums import StatutColis
+from app.features.historique_livraison.repository import HistoriqueRepository
+
+pytestmark = pytest.mark.skipif(
+    os.getenv("SDMS_TEST_POSTGRES") != "1",
+    reason="Requires local PostgreSQL with CREATEDB",
+)
+
+CONTACT = dict(
+    nom="Test", prenom="Test", telephone="01", email="test@example.org", adresse="Test"
+)
+
+
+@pytest.fixture
+def payload(client: TestClient) -> dict:
+    return {
+        "description": "Box",
+        "poids": "1.235",
+        "ville_destination": "Safi",
+        "id_client_expediteur": client.post(
+            "/clients-expediteurs", json=CONTACT
+        ).json()["id"],
+        "id_destinataire": client.post("/destinataires", json=CONTACT).json()["id"],
+        "id_zone": client.post(
+            "/zones", json={"nom": "Centre", "code_postal": "01"}
+        ).json()["id"],
+    }
+
+
+def create(client: TestClient, payload: dict) -> dict:
+    response = client.post("/colis", json=payload)
+    assert response.status_code == 201, response.text
+    return response.json()
+
+
+def test_create_defaults_and_storage(
+    client: TestClient, payload: dict, api_database: Engine
+) -> None:
+    row = create(client, payload)
+    assert row["id"] > 0
+    assert datetime.fromisoformat(row["date_creation"]).utcoffset() == timedelta(0)
+    assert row == {
+        **payload,
+        "id": row["id"],
+        "date_creation": row["date_creation"],
+        "id_livreur": None,
+        "statut": "cree",
+        "priorite": "normale",
+    }
+    with Session(api_database) as session:
+        parcel = session.get(Colis, row["id"])
+        assert parcel.poids == Decimal("1.235")
+        assert parcel.statut is StatutColis.CREE
+        assert parcel.date_creation == datetime.fromisoformat(row["date_creation"])
+        event = session.scalars(select(HistoriqueLivraison)).one()
+        assert event.id_colis == parcel.id and event.statut == parcel.statut
+        assert (
+            event.commentaire is None and event.date_changement == parcel.date_creation
+        )
+    assert create(client, {**payload, "poids": 0.001})["poids"] == "0.001"
+    assert create(client, {**payload, "poids": "9999999.999"})["poids"] == "9999999.999"
+    with Session(api_database) as session:
+        assert [len(p.historique) for p in session.scalars(select(Colis))] == [1, 1, 1]
+
+
+def test_retrieve_parcels(client: TestClient, payload: dict) -> None:
+    row = create(client, payload)
+    assert client.get("/colis").json() == {
+        "items": [row],
+        "total": 1,
+        "page": 1,
+        "page_size": 20,
+    }
+    assert client.get(f"/colis/{row['id']}").json() == row
+    assert client.get("/colis/abc").status_code == 422
+    assert client.get("/colis/0").status_code == 422
+
+
+@pytest.mark.parametrize("method", ["GET", "PUT", "PATCH", "DELETE"])
+def test_missing_parcel(client: TestClient, payload: dict, method: str) -> None:
+    body = {**payload, "priorite": "haute"} if method in ("PUT", "PATCH") else None
+    response = client.request(method, "/colis/999", json=body)
+    assert response.status_code == 404
+    assert response.json() == {"detail": "Colis introuvable."}
+    assert client.get("/colis").json()["total"] == 0
+
+
+def test_combined_filters(client: TestClient, payload: dict) -> None:
+    first = create(client, {**payload, "priorite": "haute"})
+    second = create(client, {**payload, "priorite": "haute"})
+    third = create(client, {**payload, "poids": "4.200", "ville_destination": "Rabat"})
+    params = {
+        "statut": "cree",
+        "priorite": "haute",
+        "ville_destination": "Safi",
+        "id_zone": payload["id_zone"],
+    }
+    assert client.get("/colis", params=params).json()["items"] == [first, second]
+    for field, value in [
+        ("statut", "livre"),
+        ("priorite", "basse"),
+        ("ville_destination", "Rabat"),
+        ("id_zone", 999),
+    ]:
+        assert (
+            client.get("/colis", params={**params, field: value}).json()["items"] == []
+        )
+    query = {"page_size": 1, "sort_by": "poids", "order": "desc"}
+    for i, row in enumerate([third, first, second], 1):
+        assert client.get("/colis", params={**query, "page": i}).json() == {
+            "items": [row],
+            "page": i,
+            "page_size": 1,
+            "total": 3,
+        }
+    assert client.get("/colis?sort_by=__dict__").status_code == 422
+    assert client.get("/colis?page_size=101").status_code == 422
+
+
+def test_replace_and_patch(
+    client: TestClient, payload: dict, api_database: Engine
+) -> None:
+    row = create(client, payload)
+    url = f"/colis/{row['id']}"
+    history = client.get(url + "/historique").json()
+    replacement = {
+        **payload,
+        "priorite": "haute",
+        "poids": 2.5,
+        "description": "Books",
+        "ville_destination": "Fes",
+    }
+    response = client.put(url, json=replacement)
+    expected = {**row, **replacement, "poids": "2.500"}
+    assert response.status_code == 200 and response.json() == expected
+    for field in replacement:
+        incomplete = replacement.copy()
+        incomplete.pop(field)
+        assert client.put(url, json=incomplete).status_code == 422
+    for changes in [{}, {"poids": 4}, {"priorite": "basse"}]:
+        response = client.patch(url, json=changes)
+        expected.update(changes)
+        if "poids" in changes:
+            expected["poids"] = "4.000"
+        assert response.status_code == 200 and response.json() == expected
+        assert client.get(url).json() == expected
+    assert client.get(url + "/historique").json() == history
+    with Session(api_database) as session:
+        assert session.get(Colis, row["id"]).poids == Decimal("4")
+
+
+def test_validate_associations_and_protected_fields(
+    client: TestClient, payload: dict
+) -> None:
+    row = create(client, payload)
+    url = f"/colis/{row['id']}"
+    for field in ["id_client_expediteur", "id_destinataire", "id_zone"]:
+        missing = payload.copy()
+        missing.pop(field)
+        assert client.post("/colis", json=missing).status_code == 422
+        for method in ["POST", "PUT", "PATCH"]:
+            invalid = {**payload, "priorite": "haute", field: 999}
+            response = client.request(
+                method, "/colis" if method == "POST" else url, json=invalid
+            )
+            assert response.status_code == 404
+    for field, value in {
+        "id": 23,
+        "statut": "livre",
+        "date_creation": row["date_creation"],
+        "id_livreur": 2,
+        "poids": "1.0001",
+    }.items():
+        assert (
+            client.patch(url, json={"description": "Changed", field: value}).status_code
+            == 422
+        )
+    assert client.get("/colis").json()["items"] == [row]
+    assert client.get(url + "/historique").json()["total"] == 1
+
+
+def test_correct_contacts_and_log_operations(
+    client: TestClient, payload: dict, caplog: pytest.LogCaptureFixture
+) -> None:
+    changes = {
+        "id_client_expediteur": client.post(
+            "/clients-expediteurs", json=CONTACT
+        ).json()["id"],
+        "id_destinataire": client.post("/destinataires", json=CONTACT).json()["id"],
+    }
+    caplog.set_level(logging.INFO, logger="app.features.colis")
+    row = create(client, payload)
+    url = f"/colis/{row['id']}"
+    assert client.patch(url, json=changes).status_code == 200
+    assert client.get(url).json() == {**row, **changes}
+    assert client.get(url + "/historique").json()["total"] == 1
+    assert client.delete(url).status_code == 204
+    assert [
+        r.message for r in caplog.records if r.name == "app.features.colis.service"
+    ] == [
+        f"{action} colis id={row['id']}"
+        for action in ("Création", "Correction", "Suppression")
+    ]
+
+
+def test_zone_conflict_and_delete(
+    client: TestClient, payload: dict, api_database: Engine
+) -> None:
+    row = create(client, payload)
+    url = f"/colis/{row['id']}"
+    new_zone = client.post("/zones", json={"nom": "Nord", "code_postal": "02"}).json()[
+        "id"
+    ]
+    assert client.patch(url, json={"id_zone": new_zone}).json()["id_zone"] == new_zone
+    with Session(api_database) as session, session.begin():
+        parcel = session.get(Colis, row["id"])
+        driver = Livreur(
+            nom="Test", prenom="Test", telephone="01", vehicule="Van", id_zone=new_zone
+        )
+        parcel.livreur = driver
+        session.flush()
+        driver_id = driver.id
+    for method in ["PUT", "PATCH"]:
+        response = client.request(method, url, json={**payload, "priorite": "haute"})
+        assert response.status_code == 409
+        assert client.get(url).json() == {
+            **row,
+            "id_zone": new_zone,
+            "id_livreur": driver_id,
+        }
+    assert client.get(url + "/historique").json()["total"] == 1
+    response = client.delete(url)
+    assert response.status_code == 204 and not response.content
+    assert client.get(url + "/historique").status_code == 404
+    assert client.delete(url).status_code == 404
+    with Session(api_database) as session:
+        assert session.get(Colis, row["id"]) is None
+        assert session.scalar(select(HistoriqueLivraison)) is None
+        assert session.get(ClientExpediteur, row["id_client_expediteur"])
+        assert session.get(Destinataire, row["id_destinataire"])
+        assert session.get(Livreur, driver_id).id_zone == new_zone
+        assert session.get(Zone, new_zone) and session.get(Zone, row["id_zone"])
+
+
+def test_history_order_and_scope(
+    client: TestClient, payload: dict, api_database: Engine
+) -> None:
+    row = create(client, payload)
+    create(client, payload)
+    url = f"/colis/{row['id']}/historique"
+    first = client.get(url).json()["items"][0]
+    assert first == {
+        "id": first["id"],
+        "id_colis": row["id"],
+        "statut": "cree",
+        "date_changement": row["date_creation"],
+        "commentaire": None,
+    }
+    stamp = datetime.fromisoformat(first["date_changement"])
+    with Session(api_database) as session, session.begin():
+        for minutes in (2, 1, 1):
+            session.add(
+                HistoriqueLivraison(
+                    id_colis=row["id"],
+                    statut=StatutColis.CREE,
+                    date_changement=stamp + timedelta(minutes=minutes),
+                )
+            )
+    entries = client.get(url).json()
+    assert entries["total"] == 4
+    assert entries["items"] == sorted(
+        entries["items"], key=lambda item: (item["date_changement"], item["id"])
+    )
+    assert (
+        client.get(url + "?page=2&page_size=2").json()["items"] == entries["items"][2:]
+    )
+    for method in ["POST", "PUT", "PATCH", "DELETE"]:
+        assert client.request(method, url).status_code == 405
+
+
+def test_history_failure_rolls_back_creation(
+    client: TestClient,
+    payload: dict,
+    api_database: Engine,
+    monkeypatch: pytest.MonkeyPatch,
+    caplog: pytest.LogCaptureFixture,
+) -> None:
+    original_add = HistoriqueRepository.add
+
+    def fail_insert(repo: HistoriqueRepository, event: HistoriqueLivraison) -> None:
+        assert event.id_colis > 0
+        assert repo.session.get(Colis, event.id_colis) is not None
+        event.id_colis = -1
+        original_add(repo, event)
+
+    monkeypatch.setattr(HistoriqueRepository, "add", fail_insert)
+    caplog.set_level(logging.INFO, logger="app.features.colis")
+    response = client.post("/colis", json=payload)
+    assert response.status_code == 409
+    assert "INSERT" not in response.text
+    assert not any(
+        record.name == "app.features.colis.service" for record in caplog.records
+    )
+    with Session(api_database) as session:
+        assert session.scalar(select(Colis)) is None
+        assert session.scalar(select(HistoriqueLivraison)) is None
