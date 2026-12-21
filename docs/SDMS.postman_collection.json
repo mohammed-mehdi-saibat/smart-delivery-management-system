@@ -1,0 +1,1377 @@
+{
+  "info": {
+    "name": "SmartLogi · SDMS",
+    "description": "Exécuter dans l’ordre sur une base de démonstration. Les identifiants sont capturés à la création. La dernière étape supprime les données du scénario sauf la zone et le livreur. Relay Desk doit être disponible pour le support.",
+    "schema": "https://schema.getpostman.com/json/collection/v2.1.0/collection.json"
+  },
+  "variable": [
+    {
+      "key": "baseUrl",
+      "value": "http://127.0.0.1:8001",
+      "type": "string"
+    },
+    {
+      "key": "zoneId",
+      "value": "",
+      "type": "string"
+    },
+    {
+      "key": "expediteurId",
+      "value": "",
+      "type": "string"
+    },
+    {
+      "key": "destinataireId",
+      "value": "",
+      "type": "string"
+    },
+    {
+      "key": "livreurId",
+      "value": "",
+      "type": "string"
+    },
+    {
+      "key": "colisId",
+      "value": "",
+      "type": "string"
+    }
+  ],
+  "item": [
+    {
+      "name": "01 · Préparer les références",
+      "item": [
+        {
+          "name": "Accueil",
+          "request": {
+            "method": "GET",
+            "url": {
+              "raw": "{{baseUrl}}/",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": []
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"HTTP 200\", () => pm.response.to.have.status(200));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Disponibilité",
+          "request": {
+            "method": "GET",
+            "url": {
+              "raw": "{{baseUrl}}/health",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "health"
+              ]
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"HTTP 200\", () => pm.response.to.have.status(200));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Zone · création",
+          "request": {
+            "method": "POST",
+            "url": {
+              "raw": "{{baseUrl}}/zones",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "zones"
+              ]
+            },
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"nom\": \"Safi Centre\",\n  \"code_postal\": \"46000\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.collectionVariables.unset(\"zoneId\");",
+                  "pm.test(\"HTTP 201\", () => pm.response.to.have.status(201));",
+                  "if (pm.response.code === 201) pm.collectionVariables.set(\"zoneId\", pm.response.json().id);"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Zone · liste",
+          "request": {
+            "method": "GET",
+            "url": {
+              "raw": "{{baseUrl}}/zones?sort_by=nom",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "zones"
+              ],
+              "query": [
+                {
+                  "key": "sort_by",
+                  "value": "nom"
+                }
+              ]
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"HTTP 200\", () => pm.response.to.have.status(200));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Zone · détail",
+          "request": {
+            "method": "GET",
+            "url": {
+              "raw": "{{baseUrl}}/zones/{{zoneId}}",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "zones",
+                "{{zoneId}}"
+              ]
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"HTTP 200\", () => pm.response.to.have.status(200));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Expéditeur · création",
+          "request": {
+            "method": "POST",
+            "url": {
+              "raw": "{{baseUrl}}/clients-expediteurs",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "clients-expediteurs"
+              ]
+            },
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"nom\": \"Exemple\",\n  \"prenom\": \"Amal\",\n  \"telephone\": \"0600000000\",\n  \"adresse\": \"Adresse fictive, Safi\",\n  \"email\": \"a@example.org\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.collectionVariables.unset(\"expediteurId\");",
+                  "pm.test(\"HTTP 201\", () => pm.response.to.have.status(201));",
+                  "if (pm.response.code === 201) pm.collectionVariables.set(\"expediteurId\", pm.response.json().id);"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Expéditeur · liste",
+          "request": {
+            "method": "GET",
+            "url": {
+              "raw": "{{baseUrl}}/clients-expediteurs?q=Exemple",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "clients-expediteurs"
+              ],
+              "query": [
+                {
+                  "key": "q",
+                  "value": "Exemple"
+                }
+              ]
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"HTTP 200\", () => pm.response.to.have.status(200));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Expéditeur · détail",
+          "request": {
+            "method": "GET",
+            "url": {
+              "raw": "{{baseUrl}}/clients-expediteurs/{{expediteurId}}",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "clients-expediteurs",
+                "{{expediteurId}}"
+              ]
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"HTTP 200\", () => pm.response.to.have.status(200));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Expéditeur · correction",
+          "request": {
+            "method": "PATCH",
+            "url": {
+              "raw": "{{baseUrl}}/clients-expediteurs/{{expediteurId}}",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "clients-expediteurs",
+                "{{expediteurId}}"
+              ]
+            },
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"adresse\": \"Quartier fictif, Safi\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"HTTP 200\", () => pm.response.to.have.status(200));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Destinataire · création",
+          "request": {
+            "method": "POST",
+            "url": {
+              "raw": "{{baseUrl}}/destinataires",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "destinataires"
+              ]
+            },
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"nom\": \"Exemple\",\n  \"prenom\": \"Yassine\",\n  \"telephone\": \"0600000000\",\n  \"adresse\": \"Adresse fictive, Safi\",\n  \"email\": \"b@example.org\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.collectionVariables.unset(\"destinataireId\");",
+                  "pm.test(\"HTTP 201\", () => pm.response.to.have.status(201));",
+                  "if (pm.response.code === 201) pm.collectionVariables.set(\"destinataireId\", pm.response.json().id);"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Destinataire · liste",
+          "request": {
+            "method": "GET",
+            "url": {
+              "raw": "{{baseUrl}}/destinataires?page_size=10",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "destinataires"
+              ],
+              "query": [
+                {
+                  "key": "page_size",
+                  "value": "10"
+                }
+              ]
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"HTTP 200\", () => pm.response.to.have.status(200));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Destinataire · détail",
+          "request": {
+            "method": "GET",
+            "url": {
+              "raw": "{{baseUrl}}/destinataires/{{destinataireId}}",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "destinataires",
+                "{{destinataireId}}"
+              ]
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"HTTP 200\", () => pm.response.to.have.status(200));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Destinataire · correction",
+          "request": {
+            "method": "PATCH",
+            "url": {
+              "raw": "{{baseUrl}}/destinataires/{{destinataireId}}",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "destinataires",
+                "{{destinataireId}}"
+              ]
+            },
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"adresse\": \"Quartier fictif, Safi\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"HTTP 200\", () => pm.response.to.have.status(200));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Livreur · création",
+          "request": {
+            "method": "POST",
+            "url": {
+              "raw": "{{baseUrl}}/livreurs",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "livreurs"
+              ]
+            },
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"nom\": \"Test\",\n  \"prenom\": \"Lina\",\n  \"telephone\": \"0600000001\",\n  \"vehicule\": \"Fourgon\",\n  \"id_zone\": {{zoneId}}\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.collectionVariables.unset(\"livreurId\");",
+                  "pm.test(\"HTTP 201\", () => pm.response.to.have.status(201));",
+                  "if (pm.response.code === 201) pm.collectionVariables.set(\"livreurId\", pm.response.json().id);"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Livreur · liste",
+          "request": {
+            "method": "GET",
+            "url": {
+              "raw": "{{baseUrl}}/livreurs?id_zone={{zoneId}}&q=Safi",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "livreurs"
+              ],
+              "query": [
+                {
+                  "key": "id_zone",
+                  "value": "{{zoneId}}"
+                },
+                {
+                  "key": "q",
+                  "value": "Safi"
+                }
+              ]
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"HTTP 200\", () => pm.response.to.have.status(200));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Livreur · détail",
+          "request": {
+            "method": "GET",
+            "url": {
+              "raw": "{{baseUrl}}/livreurs/{{livreurId}}",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "livreurs",
+                "{{livreurId}}"
+              ]
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"HTTP 200\", () => pm.response.to.have.status(200));"
+                ]
+              }
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "02 · Demande et affectation",
+      "item": [
+        {
+          "name": "Poids invalide",
+          "request": {
+            "method": "POST",
+            "url": {
+              "raw": "{{baseUrl}}/colis",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "colis"
+              ]
+            },
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"description\": \"Livres de géographie\",\n  \"poids\": \"0\",\n  \"priorite\": \"haute\",\n  \"ville_destination\": \"Safi\",\n  \"id_zone\": {{zoneId}},\n  \"id_client_expediteur\": {{expediteurId}},\n  \"id_destinataire\": {{destinataireId}}\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"HTTP 422\", () => pm.response.to.have.status(422));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Créer le colis",
+          "request": {
+            "method": "POST",
+            "url": {
+              "raw": "{{baseUrl}}/colis",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "colis"
+              ]
+            },
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"description\": \"Livres de géographie\",\n  \"poids\": \"1.250\",\n  \"priorite\": \"haute\",\n  \"ville_destination\": \"Safi\",\n  \"id_zone\": {{zoneId}},\n  \"id_client_expediteur\": {{expediteurId}},\n  \"id_destinataire\": {{destinataireId}}\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.collectionVariables.unset(\"colisId\");",
+                  "pm.test(\"HTTP 201\", () => pm.response.to.have.status(201));",
+                  "if (pm.response.code === 201) pm.collectionVariables.set(\"colisId\", pm.response.json().id);",
+                  "pm.test(\"Contenu\", () => pm.expect(pm.response.json().statut).to.eql(\"cree\"));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Relire",
+          "request": {
+            "method": "GET",
+            "url": {
+              "raw": "{{baseUrl}}/colis/{{colisId}}",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "colis",
+                "{{colisId}}"
+              ]
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"HTTP 200\", () => pm.response.to.have.status(200));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Remplacer",
+          "request": {
+            "method": "PUT",
+            "url": {
+              "raw": "{{baseUrl}}/colis/{{colisId}}",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "colis",
+                "{{colisId}}"
+              ]
+            },
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"description\": \"Livres de géographie\",\n  \"poids\": \"1.300\",\n  \"priorite\": \"haute\",\n  \"ville_destination\": \"Safi\",\n  \"id_zone\": {{zoneId}},\n  \"id_client_expediteur\": {{expediteurId}},\n  \"id_destinataire\": {{destinataireId}}\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"HTTP 200\", () => pm.response.to.have.status(200));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Corriger",
+          "request": {
+            "method": "PATCH",
+            "url": {
+              "raw": "{{baseUrl}}/colis/{{colisId}}",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "colis",
+                "{{colisId}}"
+              ]
+            },
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"poids\": \"1.325\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"HTTP 200\", () => pm.response.to.have.status(200));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Affecter",
+          "request": {
+            "method": "PATCH",
+            "url": {
+              "raw": "{{baseUrl}}/colis/{{colisId}}/livreur",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "colis",
+                "{{colisId}}",
+                "livreur"
+              ]
+            },
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"id_livreur\": {{livreurId}}\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"HTTP 200\", () => pm.response.to.have.status(200));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Tournée",
+          "request": {
+            "method": "GET",
+            "url": {
+              "raw": "{{baseUrl}}/livreurs/{{livreurId}}/colis?priorite=haute&id_zone={{zoneId}}",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "livreurs",
+                "{{livreurId}}",
+                "colis"
+              ],
+              "query": [
+                {
+                  "key": "priorite",
+                  "value": "haute"
+                },
+                {
+                  "key": "id_zone",
+                  "value": "{{zoneId}}"
+                }
+              ]
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"HTTP 200\", () => pm.response.to.have.status(200));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Recherche",
+          "request": {
+            "method": "GET",
+            "url": {
+              "raw": "{{baseUrl}}/colis?q=livres&ville_destination=Safi&statut=cree&priorite=haute&id_zone={{zoneId}}&sort_by=date_creation&order=desc&page_size=5",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "colis"
+              ],
+              "query": [
+                {
+                  "key": "q",
+                  "value": "livres"
+                },
+                {
+                  "key": "ville_destination",
+                  "value": "Safi"
+                },
+                {
+                  "key": "statut",
+                  "value": "cree"
+                },
+                {
+                  "key": "priorite",
+                  "value": "haute"
+                },
+                {
+                  "key": "id_zone",
+                  "value": "{{zoneId}}"
+                },
+                {
+                  "key": "sort_by",
+                  "value": "date_creation"
+                },
+                {
+                  "key": "order",
+                  "value": "desc"
+                },
+                {
+                  "key": "page_size",
+                  "value": "5"
+                }
+              ]
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"HTTP 200\", () => pm.response.to.have.status(200));"
+                ]
+              }
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "03 · Livraison et assistance",
+      "item": [
+        {
+          "name": "Refuser un saut de statut",
+          "request": {
+            "method": "PATCH",
+            "url": {
+              "raw": "{{baseUrl}}/colis/{{colisId}}/statut",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "colis",
+                "{{colisId}}",
+                "statut"
+              ]
+            },
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"id_livreur\": {{livreurId}},\n  \"statut\": \"livre\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"HTTP 409\", () => pm.response.to.have.status(409));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Passer à collecte",
+          "request": {
+            "method": "PATCH",
+            "url": {
+              "raw": "{{baseUrl}}/colis/{{colisId}}/statut",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "colis",
+                "{{colisId}}",
+                "statut"
+              ]
+            },
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"id_livreur\": {{livreurId}},\n  \"statut\": \"collecte\",\n  \"commentaire\": \"Démonstration\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"HTTP 200\", () => pm.response.to.have.status(200));",
+                  "pm.test(\"Contenu\", () => pm.expect(pm.response.json().statut).to.eql(\"collecte\"));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Passer à en_stock",
+          "request": {
+            "method": "PATCH",
+            "url": {
+              "raw": "{{baseUrl}}/colis/{{colisId}}/statut",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "colis",
+                "{{colisId}}",
+                "statut"
+              ]
+            },
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"id_livreur\": {{livreurId}},\n  \"statut\": \"en_stock\",\n  \"commentaire\": \"Démonstration\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"HTTP 200\", () => pm.response.to.have.status(200));",
+                  "pm.test(\"Contenu\", () => pm.expect(pm.response.json().statut).to.eql(\"en_stock\"));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Passer à en_transit",
+          "request": {
+            "method": "PATCH",
+            "url": {
+              "raw": "{{baseUrl}}/colis/{{colisId}}/statut",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "colis",
+                "{{colisId}}",
+                "statut"
+              ]
+            },
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"id_livreur\": {{livreurId}},\n  \"statut\": \"en_transit\",\n  \"commentaire\": \"Démonstration\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"HTTP 200\", () => pm.response.to.have.status(200));",
+                  "pm.test(\"Contenu\", () => pm.expect(pm.response.json().statut).to.eql(\"en_transit\"));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Passer à livre",
+          "request": {
+            "method": "PATCH",
+            "url": {
+              "raw": "{{baseUrl}}/colis/{{colisId}}/statut",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "colis",
+                "{{colisId}}",
+                "statut"
+              ]
+            },
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"id_livreur\": {{livreurId}},\n  \"statut\": \"livre\",\n  \"commentaire\": \"Démonstration\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"HTTP 200\", () => pm.response.to.have.status(200));",
+                  "pm.test(\"Contenu\", () => pm.expect(pm.response.json().statut).to.eql(\"livre\"));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Historique complet",
+          "request": {
+            "method": "GET",
+            "url": {
+              "raw": "{{baseUrl}}/colis/{{colisId}}/historique",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "colis",
+                "{{colisId}}",
+                "historique"
+              ]
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"HTTP 200\", () => pm.response.to.have.status(200));",
+                  "pm.test(\"Contenu\", () => pm.expect(pm.response.json().total).to.eql(5));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Suivi du destinataire",
+          "request": {
+            "method": "GET",
+            "url": {
+              "raw": "{{baseUrl}}/colis/{{colisId}}/suivi",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "colis",
+                "{{colisId}}",
+                "suivi"
+              ]
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"HTTP 200\", () => pm.response.to.have.status(200));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Colis livrés",
+          "request": {
+            "method": "GET",
+            "url": {
+              "raw": "{{baseUrl}}/clients-expediteurs/{{expediteurId}}/colis?statut=livre",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "clients-expediteurs",
+                "{{expediteurId}}",
+                "colis"
+              ],
+              "query": [
+                {
+                  "key": "statut",
+                  "value": "livre"
+                }
+              ]
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"HTTP 200\", () => pm.response.to.have.status(200));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Support",
+          "request": {
+            "method": "POST",
+            "url": {
+              "raw": "{{baseUrl}}/chatbot",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "chatbot"
+              ]
+            },
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"message\": \"How should I prepare a parcel for shipping?\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"HTTP 200\", () => pm.response.to.have.status(200));",
+                  "pm.test(\"Contenu\", () => pm.expect(pm.response.json().answer).to.be.a(\"string\").and.not.empty);"
+                ]
+              }
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "04 · Suppressions définitives sur la base de démonstration",
+      "item": [
+        {
+          "name": "Supprimer le colis",
+          "request": {
+            "method": "DELETE",
+            "url": {
+              "raw": "{{baseUrl}}/colis/{{colisId}}",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "colis",
+                "{{colisId}}"
+              ]
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"HTTP 204\", () => pm.response.to.have.status(204));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Supprimer l’expéditeur",
+          "request": {
+            "method": "DELETE",
+            "url": {
+              "raw": "{{baseUrl}}/clients-expediteurs/{{expediteurId}}",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "clients-expediteurs",
+                "{{expediteurId}}"
+              ]
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"HTTP 204\", () => pm.response.to.have.status(204));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Supprimer le destinataire",
+          "request": {
+            "method": "DELETE",
+            "url": {
+              "raw": "{{baseUrl}}/destinataires/{{destinataireId}}",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "destinataires",
+                "{{destinataireId}}"
+              ]
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"HTTP 204\", () => pm.response.to.have.status(204));"
+                ]
+              }
+            }
+          ]
+        }
+      ]
+    }
+  ]
+}

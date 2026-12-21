@@ -1,0 +1,11 @@
+services:
+  api:
+    environment:
+      RELAY_DESK_BASE_URL: http://inference:8000/v1
+    networks:
+      - default
+      - relay
+networks:
+  relay:
+    external: true
+    name: relay-desk_default

@@ -1,0 +1,9 @@
+**
+!requirements.txt
+!alembic.ini
+!alembic/
+!alembic/**/*.py
+!alembic/script.py.mako
+!app/
+!app/**/*.py
+**/__pycache__

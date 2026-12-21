@@ -15,7 +15,7 @@ configure_logging()
 
 app = FastAPI(
     title="Smart Delivery Management System",
-    description="Smart Delivery Management System",
+    description="API pédagogique de SmartLogi, sans authentification. Les identifiants ne prouvent pas l’identité.",
     version="0.1.0",
 )
 
@@ -30,13 +30,13 @@ app.include_router(colis_router)
 app.include_router(historique_router)
 
 
-@app.get("/")
-def read_root():
+@app.get("/", summary="Accueil")
+def read_root() -> dict[str, str]:
     return {"message": "Welcome To SDMS"}
 
 
-@app.get("/health")
-def check_health():
+@app.get("/health", summary="Vérifier que l’API répond")
+def check_health() -> dict[str, str]:
     return {"status": "Healthy"}
 
 

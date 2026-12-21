@@ -5,7 +5,7 @@ from app.shared.schemas import Requete, Texte
 
 class ChatRequest(Requete):
     message: Texte = Field(
-        description="General support question, up to 640 UTF-8 bytes. Omit personal information."
+        description="Question générale de 640 octets UTF-8 maximum, sans données personnelles."
     )
 
     @field_validator("message")
