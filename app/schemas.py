@@ -1,5 +1,7 @@
 from enum import Enum
-from pydantic import BaseModel, Field
+from typing import Annotated
+
+from pydantic import MISSING, BaseModel, ConfigDict, Field
 
 
 class StatutColis(str, Enum):
@@ -16,28 +18,37 @@ class PrioriteColis(str, Enum):
     HAUTE = "haute"
 
 
+Description = Annotated[str, Field(min_length=1, max_length=255, pattern=r"\S")]
+VilleDestination = Annotated[str, Field(min_length=1, max_length=100, pattern=r"\S")]
+Poids = Annotated[float, Field(gt=0, allow_inf_nan=False)]
+
+
 class ColisResponse(BaseModel):
     id: int = Field(gt=0)
-    description: str = Field(min_length=1, max_length=255)
-    poids: float = Field(gt=0)
+    description: Description
+    poids: Poids
     statut: StatutColis
     priorite: PrioriteColis
-    ville_destination: str = Field(min_length=1, max_length=100)
+    ville_destination: VilleDestination
 
-class ColisCreate(BaseModel):
-    description: str = Field(min_length=1, max_length=255)
-    poids: float = Field(gt=0)
-    priorite: PrioriteColis = PrioriteColis.NORMALE
-    ville_destination: str = Field(min_length=1, max_length=100)
 
 class ColisPut(BaseModel):
-    description: str = Field(min_length=1, max_length=255)
-    poids: float = Field(gt=0)
+    model_config = ConfigDict(extra="forbid")
+
+    description: Description
+    poids: Poids
     priorite: PrioriteColis
-    ville_destination: str = Field(min_length=1, max_length=100)
+    ville_destination: VilleDestination
+
+
+class ColisCreate(ColisPut):
+    priorite: PrioriteColis = PrioriteColis.NORMALE
+
 
 class ColisPatch(BaseModel):
-    description: str | None = Field(default=None, min_length=1, max_length=255)
-    poids: float | None = Field(default=None, gt=0)
-    priorite: PrioriteColis | None = None
-    ville_destination: str | None = Field(default=None, min_length=1, max_length=100)
+    model_config = ConfigDict(extra="forbid")
+
+    description: Description | MISSING = MISSING
+    poids: Poids | MISSING = MISSING
+    priorite: PrioriteColis | MISSING = MISSING
+    ville_destination: VilleDestination | MISSING = MISSING

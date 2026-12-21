@@ -40,4 +40,3 @@ colis = [
         "ville_destination": "Agadir",
     },
 ]
-

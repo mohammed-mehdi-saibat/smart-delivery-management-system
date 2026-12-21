@@ -1,12 +1,39 @@
-from fastapi import FastAPI, HTTPException
+from math import isfinite
+
+from fastapi import FastAPI, HTTPException, Request
+from fastapi.encoders import jsonable_encoder
+from fastapi.exceptions import RequestValidationError
+from fastapi.responses import JSONResponse
+
 from . import mock_data
-from .schemas import StatutColis, PrioriteColis, ColisResponse, ColisCreate, ColisPut, ColisPatch
+from .schemas import (
+    StatutColis,
+    PrioriteColis,
+    ColisResponse,
+    ColisCreate,
+    ColisPut,
+    ColisPatch,
+)
+
+COLIS_NOT_FOUND = "Colis introuvable."
 
 app = FastAPI(
     title="Smart Delivery Management System",
     description="Smart Delivery Management System",
     version="0.1.0",
 )
+
+
+@app.exception_handler(RequestValidationError)
+async def validation_error(
+    request: Request, exc: RequestValidationError
+) -> JSONResponse:
+    # A rejected non-finite input cannot be echoed as a JSON number.
+    errors = jsonable_encoder(
+        exc.errors(),
+        custom_encoder={float: lambda value: value if isfinite(value) else str(value)},
+    )
+    return JSONResponse(status_code=422, content={"detail": errors})
 
 
 @app.get("/")
@@ -46,14 +73,14 @@ def get_colis_by_id(colis_id: int):
     for colis in mock_data.colis:
         if colis["id"] == colis_id:
             return colis
-    raise HTTPException(status_code=404, detail="Colis non trouvee!")
+    raise HTTPException(status_code=404, detail=COLIS_NOT_FOUND)
 
 
 @app.post("/colis", response_model=ColisResponse, status_code=201)
-def create_colis(colis: ColisCreate):
+def create_colis(colis: ColisCreate) -> dict:
     new_colis = {
         "id": max((c["id"] for c in mock_data.colis), default=0) + 1,
-        **colis.model_dump(),
+        **colis.model_dump(mode="json"),
         "statut": StatutColis.CREE.value,
     }
 
@@ -63,7 +90,7 @@ def create_colis(colis: ColisCreate):
 
 
 @app.put("/colis/{colis_id}", response_model=ColisResponse, status_code=200)
-def put_colis(colis_id: int, colis: ColisPut):
+def put_colis(colis_id: int, colis: ColisPut) -> dict:
     for index, c in enumerate(mock_data.colis):
         if c["id"] == colis_id:
             updated_colis = {**c, **colis.model_dump(mode="json")}
@@ -72,25 +99,18 @@ def put_colis(colis_id: int, colis: ColisPut):
 
             return updated_colis
 
-    raise HTTPException(status_code=404, detail="Colis non trouvee!")
+    raise HTTPException(status_code=404, detail=COLIS_NOT_FOUND)
+
 
 @app.patch("/colis/{colis_id}", response_model=ColisResponse, status_code=200)
-def patch_colis(colis_id: int, colis: ColisPatch):
+def patch_colis(colis_id: int, colis: ColisPatch) -> dict:
     for index, c in enumerate(mock_data.colis):
         if c["id"] == colis_id:
-            changes = {**c, **colis.model_dump(mode="json", exclude_unset=True)}
-
-            if any(value is None for value in changes.values()):
-                raise HTTPException(
-                    status_code=422,
-                    detail="Les champs ne peuvent pas etre nuls!"
-                )
-
+            changes = colis.model_dump(mode="json", exclude_unset=True)
             updated_colis = {**c, **changes}
 
             mock_data.colis[index] = updated_colis
 
             return updated_colis
 
-
-    raise HTTPException(status_code=404, detail="Colis non touvee!")
+    raise HTTPException(status_code=404, detail=COLIS_NOT_FOUND)
