@@ -1,22 +1,9 @@
-from enum import Enum
 from typing import Annotated
 
 from pydantic import MISSING, BaseModel, ConfigDict, Field
 
 
-class StatutColis(str, Enum):
-    CREE = "cree"
-    COLLECTE = "collecte"
-    EN_STOCK = "en_stock"
-    EN_TRANSIT = "en_transit"
-    LIVRE = "livre"
-
-
-class PrioriteColis(str, Enum):
-    BASSE = "basse"
-    NORMALE = "normale"
-    HAUTE = "haute"
-
+from .features.colis.enums import PrioriteColis, StatutColis
 
 Description = Annotated[str, Field(min_length=1, max_length=255, pattern=r"\S")]
 VilleDestination = Annotated[str, Field(min_length=1, max_length=100, pattern=r"\S")]

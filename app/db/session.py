@@ -3,17 +3,24 @@ from functools import cache
 from typing import Annotated
 
 from fastapi import Depends
-from sqlalchemy import Engine, create_engine
+from sqlalchemy import URL, Engine, create_engine
 from sqlalchemy.orm import Session, sessionmaker
 
 from app.core.config import Settings
 
 
+def build_engine(url: URL) -> Engine:
+    return create_engine(
+        url,
+        pool_pre_ping=True,
+        hide_parameters=True,
+        connect_args={"options": "-c timezone=UTC"},
+    )
+
+
 @cache
 def get_engine() -> Engine:
-    return create_engine(
-        Settings().database_url, pool_pre_ping=True, hide_parameters=True
-    )
+    return build_engine(Settings().database_url)
 
 
 @cache
