@@ -32,6 +32,13 @@ GET /zones?page=1&page_size=2&sort_by=nom&order=asc
 | `/livreurs` | id, nom, prenom, id_zone | nom, prenom, telephone, vehicule | id_zone |
 | `/colis` | id, date_creation, poids, priorite, statut, ville_destination | — | statut, priorite, ville_destination, id_zone |
 | `/colis/{colis_id}/historique` | date_changement puis id, ordre croissant fixe | — | — |
+| `/livreurs/{livreur_id}/colis` | priorite, id, date_creation | — | priorite, id_zone |
+| `/clients-expediteurs/{client_expediteur_id}/colis` | mêmes champs que /colis | — | statut, priorite, ville_destination, id_zone |
+
+La liste du livreur utilise par défaut `sort_by=priorite&order=desc`, puis
+l’identifiant croissant à priorité égale. La liste de l’expéditeur inclut les
+colis en cours et livrés. Chaque total ne compte que les colis du titulaire
+sélectionné qui correspondent aux filtres.
 
 Pour les colis, les filtres se cumulent et la ville doit correspondre exactement.
 Le tri par priorité décroissante renvoie haute, normale puis basse. Pour

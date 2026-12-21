@@ -7,17 +7,34 @@ from app.features.clients_expediteurs.repository import ClientExpediteurReposito
 from app.features.destinataires.repository import DestinataireRepository
 from app.features.historique_livraison.model import HistoriqueLivraison
 from app.features.historique_livraison.repository import HistoriqueRepository
+from app.features.livreurs.model import Livreur
 from app.features.livreurs.repository import LivreurRepository
 from app.features.zones.repository import ZoneRepository
 from app.shared.pagination import Page
 
 from .enums import StatutColis
-from .mapper import to_response
+from .mapper import to_response, to_suivi
 from .model import Colis
 from .repository import ColisRepository
-from .schemas import ColisCreate, ColisPatch, ColisPut, ColisQuery, ColisResponse
+from .schemas import (
+    ChangementStatut,
+    ColisCreate,
+    ColisLivreurQuery,
+    ColisPatch,
+    ColisPut,
+    ColisQuery,
+    ColisResponse,
+    SuiviColis,
+)
 
 logger = logging.getLogger(__name__)
+
+STATUT_SUIVANT = {
+    StatutColis.CREE: StatutColis.COLLECTE,
+    StatutColis.COLLECTE: StatutColis.EN_STOCK,
+    StatutColis.EN_STOCK: StatutColis.EN_TRANSIT,
+    StatutColis.EN_TRANSIT: StatutColis.LIVRE,
+}
 
 
 @dataclass
@@ -70,8 +87,67 @@ class ColisService:
     def get(self, colis_id: int) -> ColisResponse:
         return to_response(self._require(colis_id))
 
-    def list_page(self, params: ColisQuery) -> Page[ColisResponse]:
-        rows, total = self.repository.list_page(params)
+    def suivi(self, colis_id: int) -> SuiviColis:
+        return to_suivi(self._require(colis_id))
+
+    def _require_livreur(self, livreur_id: int) -> Livreur:
+        driver = self.livreurs.get(livreur_id)
+        if driver is None:
+            raise NotFoundError("Livreur introuvable.")
+        return driver
+
+    def assign_driver(self, colis_id: int, livreur_id: int) -> ColisResponse:
+        with transaction(self.repository.session):
+            row = self._require(colis_id, lock=True)
+            driver = self._require_livreur(livreur_id)
+            if driver.id_zone != row.id_zone:
+                raise ConflictError("Le livreur ne couvre pas la zone du colis.")
+            if row.id_livreur == livreur_id:
+                return to_response(row)
+            self.repository.update(row, {"id_livreur": livreur_id})
+            result = to_response(row)
+        logger.info("Affectation colis id=%s livreur=%s", colis_id, livreur_id)
+        return result
+
+    def change_status(self, colis_id: int, data: ChangementStatut) -> ColisResponse:
+        with transaction(self.repository.session):
+            row = self._require(colis_id, lock=True)
+            self._require_livreur(data.id_livreur)
+            if row.id_livreur != data.id_livreur:
+                raise ConflictError("Ce colis n’est pas affecté à ce livreur.")
+            if row.statut == data.statut:
+                return to_response(row)
+            if STATUT_SUIVANT.get(row.statut) != data.statut:
+                raise ConflictError("Transition de statut interdite.")
+            self.repository.update(row, {"statut": data.statut})
+            self.historique.add(
+                HistoriqueLivraison(
+                    id_colis=row.id, statut=row.statut, commentaire=data.commentaire
+                )
+            )
+            result = to_response(row)
+        logger.info(
+            "Changement de statut colis id=%s statut=%s", colis_id, data.statut.value
+        )
+        return result
+
+    def list_page(
+        self,
+        params: ColisQuery | ColisLivreurQuery,
+        *,
+        livreur_id: int | None = None,
+        client_expediteur_id: int | None = None,
+    ) -> Page[ColisResponse]:
+        if livreur_id is not None:
+            self._require_livreur(livreur_id)
+        if (
+            client_expediteur_id is not None
+            and self.clients.get(client_expediteur_id) is None
+        ):
+            raise NotFoundError("Client expéditeur introuvable.")
+        rows, total = self.repository.list_page(
+            params, livreur_id=livreur_id, client_expediteur_id=client_expediteur_id
+        )
         return Page[ColisResponse](
             items=[to_response(row) for row in rows],
             page=params.page,

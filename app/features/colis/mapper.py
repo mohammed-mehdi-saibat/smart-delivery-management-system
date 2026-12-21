@@ -1,5 +1,9 @@
 from .model import Colis
-from .schemas import ColisResponse
+from .schemas import ColisResponse, SuiviColis
+
+
+def to_suivi(row: Colis) -> SuiviColis:
+    return SuiviColis(id=row.id, statut=row.statut, date_creation=row.date_creation)
 
 
 def to_response(row: Colis) -> ColisResponse:

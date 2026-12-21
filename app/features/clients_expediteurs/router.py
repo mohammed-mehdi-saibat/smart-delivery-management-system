@@ -2,6 +2,8 @@ from typing import Annotated
 
 from fastapi import APIRouter, Query
 
+from app.features.colis.dependencies import ServiceDep as ColisServiceDep
+from app.features.colis.schemas import ColisQuery, ColisResponse
 from app.shared.pagination import Page
 from app.shared.schemas import Identifiant
 
@@ -49,3 +51,12 @@ def delete_client_expediteur(
     client_expediteur_id: Identifiant, service: ServiceDep
 ) -> None:
     service.delete(client_expediteur_id)
+
+
+@router.get("/{client_expediteur_id}/colis")
+def list_colis_expediteur(
+    client_expediteur_id: Identifiant,
+    params: Annotated[ColisQuery, Query()],
+    service: ColisServiceDep,
+) -> Page[ColisResponse]:
+    return service.list_page(params, client_expediteur_id=client_expediteur_id)

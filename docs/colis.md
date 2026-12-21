@@ -72,3 +72,25 @@ croissante puis par identifiant croissant. Chaque entrée comprend `id`,
   affectation restent inchangés.
 - `DELETE /colis/{colis_id}` répond 204 et supprime **définitivement le colis
   et tout son historique**. Les contacts, la zone et le livreur sont conservés.
+
+## Affectation, livraison et suivi
+
+- `PATCH /colis/{colis_id}/livreur` avec `{"id_livreur": 4}` affecte ou réaffecte
+  le colis à un livreur de la même zone, sans modifier son statut ou son historique.
+- `PATCH /colis/{colis_id}/statut` avec `{"id_livreur": 4, "statut": "collecte", "commentaire": "Retrait effectué"}`
+  exige le livreur actuellement affecté. Le commentaire est facultatif.
+  Le cycle normal retenu pour ce projet est
+  `cree → collecte → en_stock → en_transit → livre`. Un changement et son
+  entrée d’historique sont enregistrés dans la même transaction.
+- Les deux opérations renvoient le colis (200). Répéter une affectation ou un
+  statut identique, après vérification du livreur, ne produit aucune écriture.
+  Un commentaire envoyé lors d’une répétition est ignoré. Une ressource absente
+  entraîne une réponse 404. Une zone incompatible, une affectation absente ou
+  incorrecte lors du changement de statut, un saut ou un retour en arrière
+  entraînent une réponse 409.
+- `GET /colis/{colis_id}/suivi` renvoie uniquement `id`, `statut` et
+  `date_creation`. Les commentaires internes restent absents du suivi.
+
+Les identifiants permettent de filtrer les listes et de vérifier l’affectation.
+Cette API pédagogique ne vérifie pas l’identité de l’appelant ni ses droits.
+Les routes détaillées et l’historique restent accessibles sans authentification.

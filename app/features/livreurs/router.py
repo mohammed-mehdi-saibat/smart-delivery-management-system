@@ -2,6 +2,8 @@ from typing import Annotated
 
 from fastapi import APIRouter, Query
 
+from app.features.colis.dependencies import ServiceDep as ColisServiceDep
+from app.features.colis.schemas import ColisLivreurQuery, ColisResponse
 from app.shared.pagination import Page
 from app.shared.schemas import Identifiant
 
@@ -26,3 +28,12 @@ def list_livreurs(
 @router.get("/{livreur_id}")
 def get_livreur(livreur_id: Identifiant, service: ServiceDep) -> LivreurResponse:
     return service.get(livreur_id)
+
+
+@router.get("/{livreur_id}/colis")
+def list_colis_livreur(
+    livreur_id: Identifiant,
+    params: Annotated[ColisLivreurQuery, Query()],
+    service: ColisServiceDep,
+) -> Page[ColisResponse]:
+    return service.list_page(params, livreur_id=livreur_id)

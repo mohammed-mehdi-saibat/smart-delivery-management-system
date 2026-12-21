@@ -7,7 +7,16 @@ from app.shared.schemas import Identifiant
 
 from .decimal_route import DecimalRoute
 from .dependencies import ServiceDep
-from .schemas import ColisCreate, ColisPatch, ColisPut, ColisQuery, ColisResponse
+from .schemas import (
+    AffectationLivreur,
+    ChangementStatut,
+    ColisCreate,
+    ColisPatch,
+    ColisPut,
+    ColisQuery,
+    ColisResponse,
+    SuiviColis,
+)
 
 router = APIRouter(prefix="/colis", tags=["Colis"], route_class=DecimalRoute)
 
@@ -27,6 +36,30 @@ def get_colis(
 @router.get("/{colis_id}")
 def get_colis_by_id(colis_id: Identifiant, service: ServiceDep) -> ColisResponse:
     return service.get(colis_id)
+
+
+@router.get(
+    "/{colis_id}/suivi", description="Suivi par identifiant, sans authentification."
+)
+def suivre_colis(colis_id: Identifiant, service: ServiceDep) -> SuiviColis:
+    return service.suivi(colis_id)
+
+
+@router.patch("/{colis_id}/livreur")
+def affecter_livreur(
+    colis_id: Identifiant, data: AffectationLivreur, service: ServiceDep
+) -> ColisResponse:
+    return service.assign_driver(colis_id, data.id_livreur)
+
+
+@router.patch(
+    "/{colis_id}/statut",
+    description="Vérifie l’affectation du livreur sans authentifier son identité.",
+)
+def changer_statut(
+    colis_id: Identifiant, data: ChangementStatut, service: ServiceDep
+) -> ColisResponse:
+    return service.change_status(colis_id, data)
 
 
 @router.put("/{colis_id}")

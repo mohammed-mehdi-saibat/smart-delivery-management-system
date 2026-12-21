@@ -2,7 +2,7 @@ from datetime import datetime
 from decimal import Decimal
 from typing import Annotated, Literal
 
-from pydantic import MISSING, Field
+from pydantic import MISSING, BaseModel, Field
 
 from app.shared.pagination import Pagination
 from app.shared.schemas import Identifiant, Requete, Texte
@@ -53,6 +53,29 @@ class ColisResponse(ColisPut):
     statut: StatutColis
     id_livreur: Identifiant | None
     date_creation: datetime
+
+
+class AffectationLivreur(Requete):
+    id_livreur: Reference
+
+
+class ChangementStatut(Requete):
+    id_livreur: Reference
+    statut: StatutColis
+    commentaire: Texte | None = None
+
+
+class SuiviColis(BaseModel):
+    id: Identifiant
+    statut: StatutColis
+    date_creation: datetime
+
+
+class ColisLivreurQuery(Pagination):
+    priorite: PrioriteColis | None = None
+    id_zone: Identifiant | None = None
+    sort_by: Literal["priorite", "id", "date_creation"] = "priorite"
+    order: Literal["asc", "desc"] = "desc"
 
 
 class ColisQuery(Pagination):

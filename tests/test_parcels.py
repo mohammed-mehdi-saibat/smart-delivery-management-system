@@ -1,7 +1,9 @@
 import logging
 import os
+from concurrent.futures import ThreadPoolExecutor
 from datetime import datetime, timedelta
 from decimal import Decimal
+from threading import Barrier
 
 import pytest
 from fastapi.testclient import TestClient
@@ -49,6 +51,241 @@ def create(client: TestClient, payload: dict) -> dict:
     response = client.post("/colis", json=payload)
     assert response.status_code == 201, response.text
     return response.json()
+
+
+def driver_id(client: TestClient, zone: int) -> int:
+    response = client.post(
+        "/livreurs",
+        json={
+            "nom": "Test",
+            "prenom": "Test",
+            "telephone": "01",
+            "vehicule": "Van",
+            "id_zone": zone,
+        },
+    )
+    assert response.status_code == 201
+    return response.json()["id"]
+
+
+def assign(client: TestClient, row: dict, driver: int) -> dict:
+    response = client.patch(f"/colis/{row['id']}/livreur", json={"id_livreur": driver})
+    assert response.status_code == 200
+    assert response.json() == {**row, "id_livreur": driver}
+    return response.json()
+
+
+def test_assignment_and_reassignment(
+    client: TestClient, payload: dict, caplog: pytest.LogCaptureFixture
+) -> None:
+    row = create(client, payload)
+    url = f"/colis/{row['id']}"
+    history = client.get(url + "/historique").json()
+    first = driver_id(client, payload["id_zone"])
+    second = driver_id(client, payload["id_zone"])
+    other_zone = client.post(
+        "/zones", json={"nom": "Nord", "code_postal": "02"}
+    ).json()["id"]
+    outside = driver_id(client, other_zone)
+    caplog.set_level(logging.INFO, logger="app.features.colis")
+    caplog.clear()
+    assigned = assign(client, row, first)
+    assign(client, assigned, first)
+    for driver, code in [(outside, 409), (999, 404), (0, 422)]:
+        assert (
+            client.patch(url + "/livreur", json={"id_livreur": driver}).status_code
+            == code
+        )
+    assert (
+        client.patch(
+            url + "/livreur", json={"id_livreur": second, "statut": "livre"}
+        ).status_code
+        == 422
+    )
+    assert client.get(url).json() == assigned
+    reassigned = assign(client, assigned, second)
+    assert client.get(url).json() == reassigned
+    assert client.get(url + "/historique").json() == history
+    assert client.get(f"/livreurs/{first}/colis").json()["total"] == 0
+    assert caplog.messages == [
+        f"Affectation colis id={row['id']} livreur={d}" for d in (first, second)
+    ]
+
+
+def test_driver_list_scope_and_order(client: TestClient, payload: dict) -> None:
+    driver = driver_id(client, payload["id_zone"])
+    other = driver_id(client, payload["id_zone"])
+    url = f"/livreurs/{driver}/colis"
+    rows = [
+        assign(client, create(client, {**payload, "priorite": p}), driver)
+        for p in ("basse", "haute", "normale", "haute")
+    ]
+    assign(client, create(client, payload), other)
+    create(client, payload)
+    assert client.get(url).json()["items"] == [rows[1], rows[3], rows[2], rows[0]]
+    params = {
+        "priorite": "haute",
+        "id_zone": payload["id_zone"],
+        "page": 2,
+        "page_size": 1,
+    }
+    assert client.get(url, params=params).json() == {
+        "page": 2,
+        "page_size": 1,
+        "total": 2,
+        "items": [rows[3]],
+    }
+    assert client.get(url + "?id_zone=999").json()["total"] == 0
+    assert client.get(url + "?sort_by=id&order=asc").json()["items"] == rows
+    assert client.get(url + "?id_livreur=999").status_code == 422
+
+
+def test_lifecycle_sender_and_tracking(
+    client: TestClient, payload: dict, caplog: pytest.LogCaptureFixture
+) -> None:
+    driver = driver_id(client, payload["id_zone"])
+    row = assign(client, create(client, payload), driver)
+    url = f"/colis/{row['id']}"
+    pending = create(client, payload)
+    other = client.post("/clients-expediteurs", json=CONTACT).json()["id"]
+    create(client, {**payload, "id_client_expediteur": other})
+    caplog.set_level(logging.INFO, logger="app.features.colis")
+    caplog.clear()
+    steps = ["collecte", "en_stock", "en_transit", "livre"]
+    for i, status in enumerate(steps):
+        data = {"statut": status, "id_livreur": driver}
+        if i == 0:
+            data["commentaire"] = "Internal note"
+        for body in (data, {**data, "commentaire": "Ignored retry"}):
+            response = client.patch(url + "/statut", json=body)
+            assert response.status_code == 200
+            assert response.json() == {**row, "statut": status}
+        assert client.get(url + "/suivi").json() == {
+            "id": row["id"],
+            "statut": status,
+            "date_creation": row["date_creation"],
+        }
+    history = client.get(url + "/historique").json()["items"]
+    assert [item["statut"] for item in history] == ["cree", *steps]
+    assert [item["commentaire"] for item in history] == [
+        None,
+        "Internal note",
+        None,
+        None,
+        None,
+    ]
+    assert caplog.messages == [
+        f"Changement de statut colis id={row['id']} statut={s}" for s in steps
+    ]
+    sender = f"/clients-expediteurs/{payload['id_client_expediteur']}/colis"
+    delivered = {**row, "statut": "livre"}
+    assert client.get(sender).json()["items"] == [delivered, pending]
+    assert client.get(sender + "?statut=livre&ville_destination=Safi").json()[
+        "items"
+    ] == [delivered]
+    assert client.get(sender + "?order=desc&page_size=1").json() == {
+        "page": 1,
+        "page_size": 1,
+        "total": 2,
+        "items": [pending],
+    }
+    assert client.get(sender + "?id_client_expediteur=999").status_code == 422
+
+
+def test_invalid_delivery_operations(client: TestClient, payload: dict) -> None:
+    row = create(client, payload)
+    driver = driver_id(client, payload["id_zone"])
+    other = driver_id(client, payload["id_zone"])
+    url = f"/colis/{row['id']}"
+    data = {"id_livreur": driver, "statut": "collecte"}
+    for missing in [
+        "/livreurs/999/colis",
+        "/clients-expediteurs/999/colis",
+        "/colis/999/suivi",
+    ]:
+        assert client.get(missing).status_code == 404
+    assert (
+        client.patch("/colis/999/livreur", json={"id_livreur": driver}).status_code
+        == 404
+    )
+    assert client.patch("/colis/999/statut", json=data).status_code == 404
+    assert client.patch(url + "/statut", json=data).status_code == 409
+    assert client.get(url).json() == row
+    assigned = assign(client, row, driver)
+    for change, code in [
+        ({"id_livreur": 999}, 404),
+        ({"id_livreur": other}, 409),
+        ({"id_livreur": other, "statut": "cree"}, 409),
+        ({"statut": "en_stock"}, 409),
+        ({"statut": "bad"}, 422),
+        ({"priorite": "basse"}, 422),
+    ]:
+        assert (
+            client.patch(url + "/statut", json={**data, **change}).status_code == code
+        )
+    assert client.get(url).json() == assigned
+    assert client.get(url + "/historique").json()["total"] == 1
+    assert client.patch(url + "/statut", json=data).status_code == 200
+    assert (
+        client.patch(url + "/statut", json={**data, "statut": "cree"}).status_code
+        == 409
+    )
+    assert client.get(url).json() == {**assigned, "statut": "collecte"}
+    assert client.get(url + "/historique").json()["total"] == 2
+
+
+def test_concurrent_retries_create_one_event(client: TestClient, payload: dict) -> None:
+    driver = driver_id(client, payload["id_zone"])
+    row = assign(client, create(client, payload), driver)
+    url = f"/colis/{row['id']}"
+    start = Barrier(2, timeout=10)
+
+    def collect() -> int:
+        start.wait()
+        return client.patch(
+            url + "/statut", json={"id_livreur": driver, "statut": "collecte"}
+        ).status_code
+
+    with ThreadPoolExecutor(max_workers=2) as workers:
+        requests = [workers.submit(collect) for _ in range(2)]
+        assert [request.result() for request in requests] == [200, 200]
+    events = client.get(url + "/historique").json()["items"]
+    assert [event["statut"] for event in events] == ["cree", "collecte"]
+
+
+def test_status_rolls_back_with_failed_history(
+    client: TestClient,
+    payload: dict,
+    api_database: Engine,
+    monkeypatch: pytest.MonkeyPatch,
+    caplog: pytest.LogCaptureFixture,
+) -> None:
+    driver = driver_id(client, payload["id_zone"])
+    row = assign(client, create(client, payload), driver)
+    url = f"/colis/{row['id']}"
+    before = client.get(url + "/historique").json()
+    original_add = HistoriqueRepository.add
+
+    def fail_insert(repo: HistoriqueRepository, event: HistoriqueLivraison) -> None:
+        assert (
+            repo.session.scalar(select(Colis.statut).where(Colis.id == row["id"]))
+            == StatutColis.COLLECTE
+        )
+        event.id_colis = -1
+        original_add(repo, event)
+
+    monkeypatch.setattr(HistoriqueRepository, "add", fail_insert)
+    caplog.set_level(logging.INFO, logger="app.features.colis")
+    caplog.clear()
+    response = client.patch(
+        url + "/statut", json={"id_livreur": driver, "statut": "collecte"}
+    )
+    assert response.status_code == 409
+    assert not caplog.messages
+    with Session(api_database) as session:
+        assert session.get(Colis, row["id"]).statut == StatutColis.CREE
+    assert client.get(url).json() == row
+    assert client.get(url + "/historique").json() == before
 
 
 def test_create_defaults_and_storage(

@@ -6,7 +6,7 @@ from sqlalchemy.orm import Session
 from app.shared.pagination import fetch_page
 
 from .model import Colis
-from .schemas import ColisQuery
+from .schemas import ColisLivreurQuery, ColisQuery
 
 
 @dataclass
@@ -16,10 +16,20 @@ class ColisRepository:
     def get(self, identifiant: int, *, lock: bool = False) -> Colis | None:
         return self.session.get(Colis, identifiant, with_for_update=lock)
 
-    def list_page(self, params: ColisQuery) -> tuple[list[Colis], int]:
+    def list_page(
+        self,
+        params: ColisQuery | ColisLivreurQuery,
+        *,
+        livreur_id: int | None = None,
+        client_expediteur_id: int | None = None,
+    ) -> tuple[list[Colis], int]:
         query = select(Colis)
+        if livreur_id is not None:
+            query = query.where(Colis.id_livreur == livreur_id)
+        if client_expediteur_id is not None:
+            query = query.where(Colis.id_client_expediteur == client_expediteur_id)
         for field in ("statut", "priorite", "ville_destination", "id_zone"):
-            value = getattr(params, field)
+            value = getattr(params, field, None)
             if value is not None:
                 query = query.where(getattr(Colis, field) == value)
         return fetch_page(
